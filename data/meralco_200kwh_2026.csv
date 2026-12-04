@@ -1,0 +1,12 @@
+provider,billing_month,benchmark_kwh,customer_class,rate_php_per_kwh,source_url
+meralco,2026-01,200,non_lifeline,12.9508,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/79/meralco-doc-793d5eaae26cee22.pdf?v=1788353844
+meralco,2026-02,200,non_lifeline,13.1734,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/be/meralco-doc-beb8598407e3501a.pdf?v=1788354152
+meralco,2026-03,200,non_lifeline,13.8161,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/69/meralco-doc-69f1b65b2efc9062.pdf?v=1788353784
+meralco,2026-04,200,non_lifeline,14.3496,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/6e/meralco-doc-6e2793d83fb71be4.pdf?v=1788353804
+meralco,2026-05,200,non_lifeline,14.3345,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/03/meralco-doc-03585bf9910a16cd.pdf?v=1788353347
+meralco,2026-06,200,non_lifeline,14.4833,https://www.meralco.com.ph/uploads/documents/legacy-documents/v2/unclassified/d4/meralco-doc-d405a608726a2569.pdf?v=1788354245
+meralco,2026-07,200,non_lifeline,14.8261,https://www.meralco.com.ph/uploads/documents/regulatory/rates/2026-07/07-2026-residential-bills.pdf?v=1790789577
+meralco,2026-08,200,non_lifeline,14.7833,https://www.meralco.com.ph/uploads/documents/regulatory/rates/2026-08/08-2026-residential-bills.pdf?v=1790789576
+meralco,2026-09,200,non_lifeline,14.7424,https://www.meralco.com.ph/uploads/documents/regulatory/rates/2026-09/09-2026-residential-bills.pdf?v=1790785709
+meralco,2026-10,200,non_lifeline,15.0615,https://www.meralco.com.ph/uploads/documents/source-delta/2026-10-25/5afca4c86acee54e324a937c7481894500ae62aa0a92140d65f6a0e6ea943f79.pdf?v=1793354026
+meralco,2026-11,200,non_lifeline,15.5510,https://www.meralco.com.ph/uploads/documents/11-2026-Residential-Bills-1.pdf?v=1794557170
