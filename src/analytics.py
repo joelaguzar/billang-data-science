@@ -1,8 +1,12 @@
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP, localcontext
+from fractions import Fraction
 
 from .models import (
+    BudgetResult,
     Comparison,
+    ConsumptionRequest,
+    ConsumptionResult,
     CostEffects,
     CostStatus,
     Period,
@@ -117,3 +121,33 @@ def compare_periods(previous: Period, latest: Period, latest_usage: Usage) -> Co
         cost_comparison_status=status,
         cost_effects=effects,
     )
+
+
+def calculate_budget(budget: Decimal, rate: Decimal, usage: Usage) -> BudgetResult:
+    cost = Fraction(usage.total_kwh) * REFERENCE_DAYS * Fraction(rate)
+    scaled_budget = Fraction(budget) * usage.days
+    reduction = max(Fraction(0), (cost - scaled_budget) / (REFERENCE_DAYS * Fraction(rate) * usage.days))
+    # Integer ceiling preserves the target even at a six-decimal boundary.
+    target = -(-reduction.numerator * 1_000_000 // reduction.denominator)
+    return BudgetResult(
+        budget_30d_php=format_decimal(budget, 2),
+        over_budget=cost > scaled_budget,
+        target_kwh_reduction_per_day=format_decimal(Decimal(target).scaleb(-6), 6, ROUND_CEILING),
+    )
+
+
+def analyze_consumption(request: ConsumptionRequest) -> ConsumptionResult:
+    with localcontext() as context:
+        context.prec = 80
+        latest = request.periods[-1]
+        usage = measure(latest)
+        comparison = compare_periods(request.periods[0], latest, usage) if len(request.periods) == 2 else None
+        budget = None
+        if request.budget_30d_php is not None and latest.rate_php_per_kwh is not None:
+            budget = calculate_budget(request.budget_30d_php, latest.rate_php_per_kwh, usage)
+        return ConsumptionResult(
+            data_origin=request.data_origin,
+            latest_period=describe_period(latest, usage),
+            comparison=comparison,
+            budget=budget,
+        )
