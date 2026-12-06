@@ -1,7 +1,13 @@
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
-from .models import Period, PeriodResult
+from .models import (
+    Comparison,
+    CostEffects,
+    CostStatus,
+    Period,
+    PeriodResult,
+)
 
 REFERENCE_DAYS = 30
 
@@ -12,6 +18,15 @@ class Usage:
     total_kwh: Decimal
     kwh_per_day: Decimal
     normalized_kwh: Decimal
+
+
+@dataclass(frozen=True)
+class Change:
+    usage: Decimal
+    rate: Decimal
+    normalized_total: Decimal
+    cycle_length: Decimal
+    cycle_total: Decimal
 
 
 def normalize(total_kwh: Decimal, days: int) -> Usage:
@@ -25,6 +40,18 @@ def percentage_change(previous: Decimal, current: Decimal) -> Decimal | None:
 
 def above_increase_threshold(previous: Decimal, current: Decimal, threshold: int) -> bool:
     return current * 100 > previous * (100 + threshold)
+
+
+def cost_change(previous: Usage, latest: Usage, previous_rate: Decimal, latest_rate: Decimal) -> Change:
+    old_energy, new_energy = previous.normalized_kwh, latest.normalized_kwh
+    usage = (new_energy - old_energy) * (previous_rate + latest_rate) / 2
+    rate = (latest_rate - previous_rate) * (old_energy + new_energy) / 2
+    normalized = new_energy * latest_rate - old_energy * previous_rate
+    cycle_total = latest.total_kwh * latest_rate - previous.total_kwh * previous_rate
+    cycle_length = (latest.total_kwh - new_energy) * latest_rate - (
+        previous.total_kwh - old_energy
+    ) * previous_rate
+    return Change(usage, rate, normalized, cycle_length, cycle_total)
 
 
 def format_decimal(value: Decimal, places: int, rounding=ROUND_HALF_UP) -> str:
@@ -55,4 +82,38 @@ def describe_period(period: Period, usage: Usage) -> PeriodResult:
         rate_php_per_kwh=None if rate is None else format(rate, "f"),
         rate_basis=period.rate_basis,
         rate_reference=period.rate_reference,
+    )
+
+
+def compare_periods(previous: Period, latest: Period, latest_usage: Usage) -> Comparison:
+    previous_usage = measure(previous)
+    previous_rate, latest_rate = previous.rate_php_per_kwh, latest.rate_php_per_kwh
+    effects = None
+    status: CostStatus
+    if previous_rate is None or latest_rate is None:
+        status = "missing_rate"
+    elif (previous.rate_basis, previous.rate_reference) != (latest.rate_basis, latest.rate_reference):
+        status = "incompatible_rate_basis"
+    else:
+        status = "available"
+        change = cost_change(previous_usage, latest_usage, previous_rate, latest_rate)
+        effects = CostEffects(
+            usage_effect_30d_php=format_decimal(change.usage, 2),
+            rate_effect_30d_php=format_decimal(change.rate, 2),
+            total_30d_change_php=format_decimal(change.normalized_total, 2),
+            cycle_length_adjustment_php=format_decimal(change.cycle_length, 2),
+            total_cycle_cost_change_php=format_decimal(change.cycle_total, 2),
+        )
+    return Comparison(
+        previous_period_id=previous.period_id,
+        previous_billing_days=previous_usage.days,
+        gap_days=(latest.start_date - previous.end_date).days,
+        raw_kwh_change=format_decimal(latest_usage.total_kwh - previous_usage.total_kwh, 2),
+        raw_kwh_pct_change=format_optional(percentage_change(previous_usage.total_kwh, latest_usage.total_kwh), 2),
+        kwh_per_day_change=format_decimal(latest_usage.kwh_per_day - previous_usage.kwh_per_day, 4),
+        kwh_per_day_pct_change=format_optional(
+            percentage_change(previous_usage.kwh_per_day, latest_usage.kwh_per_day), 2
+        ),
+        cost_comparison_status=status,
+        cost_effects=effects,
     )
