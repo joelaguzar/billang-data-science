@@ -141,3 +141,8 @@ class RateSnapshot(BaseModel):
     latest_billing_month: str
     latest_rate_php_per_kwh: str
     rates: list[RateRow]
+
+
+class HealthResult(BaseModel):
+    status: Literal["ready"] = "ready"
+    snapshot_id: str
