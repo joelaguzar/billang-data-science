@@ -40,11 +40,11 @@ On Windows use `curl.exe` for the actual cURL program. The expected response is 
 
 ## Notebook and data
 
-To run the analysis interactively, install JupyterLab in the same environment with `python -m pip install jupyterlab`. Open [billang_analysis.ipynb](billang_analysis.ipynb) and choose **Run All Cells**. The notebook shows all three charts and saves local copies of its tables and figures in `billang_notebook_outputs/`.
+To run the analysis interactively, install JupyterLab in the same environment with `python -m pip install jupyterlab`. Open [billang_analysis.ipynb](billang_analysis.ipynb) and choose **Run All Cells**. The notebook reads [meralco_published_bills.csv](meralco_published_bills.csv) from the repository root, shows four charts, and saves PNG copies of them in `report_figures/`.
 
-The 320 synthetic comparisons show 55 false flags and 21 missed increases when using raw cycle kWh against the daily-use threshold above +15%. See [data provenance](data/sources.md) for the inputs and [the worked request](data/fixtures/two_periods.json) for the API example.
+See [data provenance](data/sources.md) for the inputs and [the worked request](data/fixtures/two_periods.json) for the API example.
 
-The design supports energy-awareness education under UN SDG Target 12.8. The historical series covers the 200-kWh non-lifeline Meralco benchmark from January through November 2026. The 320 comparisons describe the scenario grid. Actual utility costs depend on billing terms, fixed charges, taxes, and account classification. Actual dorm bill splitting remains in BILLANG.
+The design supports energy-awareness education under UN SDG Target 12.8. The API's rate series covers the 200-kWh non-lifeline Meralco benchmark from January through November 2026. The notebook uses the published non-lifeline bills at every listed consumption level for the same months. Actual utility costs depend on billing terms, fixed charges, taxes, and account classification. Actual dorm bill splitting remains in BILLANG.
 
 ## Contribution and disclosure
 

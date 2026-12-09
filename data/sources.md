@@ -10,7 +10,11 @@ The utility publishes typical bills at several usage levels. This snapshot descr
 
 ## Synthetic data
 
-The worked request is `fixtures/two_periods.json`. Its cumulative readings and dates are fictional. Its September and October reference rates come from the snapshot. Periods are continuous over one hypothetical meter. Rates are applied for demonstration and do not establish tariff effective dates. The notebook builds all 320 synthetic comparisons from the declared cycle lengths and daily usage settings. It includes no student or landlord records.
+The worked request is `fixtures/two_periods.json`. Its cumulative readings and dates are fictional. Its September and October reference rates come from the snapshot. Periods are continuous over one hypothetical meter. Rates are applied for demonstration and do not establish tariff effective dates. It includes no student or landlord records.
+
+## Published bills for the notebook
+
+`../meralco_published_bills.csv` holds the non-lifeline rows from the peso section of the same 11 monthly PDFs: the generation charge and the total bill at each of Meralco's 15 typical consumption levels, from 50 to 5,000 kWh. Each row keeps its source PDF in `source_url`. Its 200-kWh totals equal 200 times the per-kWh rates in `meralco_200kwh_2026.csv`.
 
 ## Context references
 
