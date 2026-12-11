@@ -1,93 +1,128 @@
-# ⚡ BILLANG Data Science
+# ⚡ BILLANG Data Science (`billang-data-science`)
 
-**Untangling Dormitory Electricity Bills: Separating Behavior, Utility Tariffs, and Calendar Artifacts**
+**Explaining Dormitory Electricity Cost Changes Using Daily Consumption and Philippine Tariff Data**
 
-> *When a dormitory’s electricity bill jumps by **PHP 604.44** in a single cycle, who—or what—is actually responsible?*
+> *When a dormitory’s electricity bill jumps by **+18.46%** (**+PHP 604.44**), did residents actually use 18% more electricity per day—or did a utility rate hike and three extra days in the billing cycle distort the picture?*
 
-Most dorm residents look at a higher bill and immediately assume they left the air conditioner on too long, or blame a utility rate hike. **BILLANG Data Science** is the analytical engine and reproducible research module behind **BILLANG** (where actual dorm bill splitting lives) that answers that question quantitatively.
+**BILLANG Data Science** is the descriptive analytics engine and reproducible research module for the **BILLANG** dormitory utility app, supporting energy-use awareness under **UN SDG Target 12.8** (*ensuring people everywhere have the relevant information and awareness for sustainable development and lifestyles in harmony with nature*).
 
-Using synthetic dormitory consumption records paired with **official Meralco non-lifeline tariff benchmarks (January–November 2026)**, this project decomposes period-over-period electricity cost changes into transparent, actionable drivers—supporting energy-awareness education under **UN SDG Target 12.8** (*ensuring people everywhere have the relevant information and awareness for sustainable development and lifestyles in harmony with nature*).
+Rather than relying on black-box forecasting models that synthetic dorm data cannot validate, this repository implements a transparent, exact **Decimal** analytics pipeline and **FastAPI** service that separates electricity cost changes into **Daily Usage**, **Tariff Rate**, and **Billing-Cycle Length** effects—and optionally computes the daily reduction target consumed by the sibling **[BILLANG Tipid-Kuryente AI Planner (`billang-ai-search`)](https://github.com/joelaguzar/billang-ai-search)**.
 
 ---
 
 ## 📖 Table of Contents
 
-1. [The Data Science Story](#-the-data-science-story)
-2. [Key Results (Worked Example)](#-key-results-worked-example)
-3. [Methodology & Algorithm](#-methodology--algorithm)
+1. [The Data Science Story & Research Questions](#-the-data-science-story--research-questions)
+2. [Key Results & Quantitative Findings](#-key-results--quantitative-findings)
+3. [Methodology, Exact Formulas & Cost Decomposition](#-methodology-exact-formulas--cost-decomposition)
 4. [Repository Structure & File Reference](#-repository-structure--file-reference)
-5. [API Implementation & Data Contract](#-api-implementation--data-contract)
-6. [Interactive Analysis & Visualizations](#-interactive-analysis--visualizations)
+5. [API Contract, Cross-Platform Precision & AI Handoff](#-api-contract-cross-platform-precision--ai-handoff)
+6. [Interactive Notebook & Visualizations](#-interactive-notebook--visualizations)
 7. [Quickstart: Reproducing Everything Locally](#-quickstart-reproducing-everything-locally)
-8. [Data Provenance, References & Caveats](#-data-provenance-references--caveats)
-9. [Project Team & AI Disclosure](#-project-team--ai-disclosure)
+8. [Data Provenance, Literature Context & Caveats](#-data-provenance-literature-context--caveats)
+9. [References & Citations](#-references--citations)
+10. [Project Team & AI Disclosure](#-project-team--ai-disclosure)
 
 ---
 
-## 🔍 The Data Science Story
+## 🔍 The Data Science Story & Research Questions
 
-### 1. The Problem: Raw Bill Comparisons Mislead Residents
-Comparing two electricity bills at face value is mathematically noisy because total bill cost is driven by three moving parts simultaneously:
-- **Daily consumption intensity** ($\text{kWh/day}$): Did residents actually use more power per day?
-- **Tariff rate changes** ($\text{PHP/kWh}$): Did the distribution utility’s rate rise or fall?
-- **Billing cycle length** ($\text{days}$): Did the meter-reading window simply cover more days than the previous cycle?
+### Why Raw Electricity Comparisons Mislead Dorm Residents
+A student dormitory can record a noticeably higher kWh total or bill even when residents’ daily habits barely change. Comparing a 33-day meter window against a 30-day window introduces **three extra days** of baseline consumption, while month-to-month utility rate shifts move costs independently of behavior.
 
-Without isolating these effects, a longer cycle compared against a shorter cycle looks like a behavioral spike even if daily habits barely changed.
+To untangle these signals at the room level, this project answers three core questions:
 
-### 2. The Insight: Standardize the Calendar, Decompose the Delta
-To make electricity feedback fair and educational for dormitory tenants, BILLANG Data Science:
-1. Computes exact cycle lengths directly from ISO-8601 billing dates.
-2. Decomposes the total cost delta between two periods into **Daily Consumption**, **Rate Change**, and **Cycle Length** effects.
-3. Normalizes both periods to a **30-day standardized window**, isolating the true behavioral and tariff signal from calendar noise.
-4. Evaluates consumption against an optional **30-day target budget**.
+1. **Tariff Trend & Sensitivity:** How did Meralco’s published 200-kWh non-lifeline residential benchmark change from **January through November 2026**, and how much would that shift affect a fixed-usage cost scenario?
+2. **Cycle-Length Distortion:** Across controlled billing durations and daily-use changes, how often does comparing **raw kWh** classify an increase differently from comparing **kWh/day**?
+3. **Cost Attribution:** For two comparable dormitory periods, how much of the modeled cost difference comes from **daily usage**, the **applied per-kWh rate**, and **unequal cycle lengths**?
 
 ---
 
-## 📊 Key Results (Worked Example)
+## 📊 Key Results & Quantitative Findings
 
-Using the reference payload in [`data/fixtures/two_periods.json`](data/fixtures/two_periods.json) (validated against [`data/fixtures/two_periods_expected.json`](data/fixtures/two_periods_expected.json)), the model explains a **PHP 604.44** estimated bill increase as follows:
+### 1. Meralco 200-kWh Benchmark Trend (Jan–Nov 2026, 11 Monthly Observations)
+Verified against all 11 official Meralco *Residential Bills at Typical Consumption Levels* PDFs (200-kWh non-lifeline row):
+- **January 2026 Rate:** `PHP 12.9508 / kWh`
+- **November 2026 Rate:** `PHP 15.5510 / kWh`
+- **Net 11-Month Increase:** **`+PHP 2.6002 / kWh` (`+20.08%`)**
+- **Median Across 11 Months:** `PHP 14.4833 / kWh` (range: `PHP 12.9508 – 15.5510 / kWh`)
+- **Fixed-Usage Cost Sensitivity:** For an unchanged **120 kWh over 30 days**, applying January vs. November rates raises modeled cost from **`PHP 1,554.10`** to **`PHP 1,866.12`**—a **`+PHP 312.02`** bill increase with zero change in resident electricity consumption.
 
-| Cost Driver | Impact (PHP) | Share of Total Increase | Interpretation |
+---
+
+### 2. Billing-Cycle Distortion Experiment (320 Controlled Scenarios)
+Crossing all **64 ordered pairs** of previous and current cycle lengths (`27` to `34` days) with **5 prescribed daily-use changes** (`−20%`, `0%`, `+10%`, `+15%`, `+20%`) from a `4 kWh/day` baseline produces **320 deterministic scenarios** tested against a strict **`> +15%`** increase threshold (verified with exact rational arithmetic):
+
+| Prescribed Daily Change | Scenarios | Raw kWh Falsely Flags `> +15%` | Raw kWh Misses Daily `> +15%` |
+| :--- | :---: | :---: | :---: |
+| `−20%` | 64 | 0 | 0 |
+| `0%` *(no daily change)* | 64 | **6** | 0 |
+| `+10%` | 64 | **21** | 0 |
+| `+15%` *(at threshold)* | 64 | **28** | 0 |
+| `+20%` *(true increase)* | 64 | 0 | **21** |
+| **Total** | **320** | **55** | **21** |
+
+- **Finding:** **76 of 320 scenarios (23.75%)** are misclassified when comparing raw cycle kWh instead of `kWh/day`—including **6 false alarms** when daily habits did not change at all (`0%`) and **21 missed warnings** when daily usage actually jumped `+20%`.
+
+---
+
+### 3. Worked Two-Period Dormitory Decomposition (`data/fixtures/two_periods.json`)
+Comparing a **30-day** baseline period (`195.00 kWh`, `6.5000 kWh/day`, Sep 2026 benchmark `PHP 14.7424/kWh`) against a **33-day** current period (`231.00 kWh`, `7.0000 kWh/day`, Oct 2026 benchmark `PHP 15.0615/kWh`):
+
+- **Raw kWh Change:** `+36.00 kWh` (**`+18.46%`**)
+- **Daily Usage Change (`kWh/day`):** `+0.5000 kWh/day` (**`+7.69%`** — less than half the raw percentage jump)
+- **Modeled Cost Breakdown (Validated Against `data/fixtures/two_periods_expected.json`):**
+
+| Cost Component | Impact (PHP) | Share of Total Spike | Plain-Language Explanation |
 | :--- | :---: | :---: | :--- |
-| **Cycle Length Effect** | **+316.29** | 52.3% | **Largest driver:** Over half of the raw jump came purely from a longer billing window rather than resident habits. |
-| **Daily Consumption Effect** | **+223.53** | 37.0% | Residents genuinely consumed more kWh per day compared to the previous cycle. |
-| **Rate Change Effect** | **+64.62** | 10.7% | Tariff movement contributed the smallest portion of the cost increase. |
-| **Total Estimated Increase** | **+604.44** | **100.0%** | $\text{PHP } 223.53 + 64.62 + 316.29 = \text{PHP } 604.44$ |
+| **Daily Usage Effect (30-Day)** | **`+223.53`** | 37.0% | True behavioral increase (`+0.50 kWh/day` at the midpoint rate). |
+| **Rate Effect (30-Day)** | **`+64.62`** | 10.7% | Tariff change (`PHP 14.7424 → 15.0615/kWh`) on midpoint 30-day usage. |
+| **30-Day Normalized Subtotal** | **`+288.15`** | **47.7%** | Apples-to-apples 30-day cost increase (`PHP 2,874.77 → 3,162.92`). |
+| **Cycle-Length Adjustment (+3 days)** | **`+316.29`** | 52.3% | Calendar artifact from comparing a 33-day cycle against a 30-day cycle. |
+| **Total Cycle Cost Change** | **`+604.44`** | **100.0%** | Modeled cost jump across actual cycle lengths (`PHP 2,874.77 → 3,479.21`). |
 
-### Apples-to-Apples View (30-Day Standardized Comparison)
-When both periods are normalized to an equal **30-day** cycle—removing the PHP 316.29 calendar distortion—the underlying cost change drops from **PHP 604.44** to **PHP 288.15** ($\text{PHP } 223.53 + \text{PHP } 64.62$).
+*(Unrounded identity checks: `223.52925 + 64.61775 = 288.1470` PHP; `288.1470 + 316.2915 = 604.4385` PHP.)*
 
-> **Takeaway for BILLANG users:** Reporting both the raw bill difference (**+PHP 604.44**) and the 30-day standardized difference (**+PHP 288.15**) prevents misplaced blame among roommates and directs attention toward controllable daily electricity habits.
+- **Downstream Budget Target (`budget_30d_php = "2500.00"`):** Since the latest 30-day run rate (`PHP 3,162.92`) exceeds the `PHP 2,500.00` target (`over_budget: true`), the engine outputs **`target_kwh_reduction_per_day: "1.467130"`**, ready for the AI appliance planner.
 
 ---
 
-## 🧮 Methodology & Algorithm
+## 🧮 Methodology, Exact Formulas & Cost Decomposition
 
-### Pipeline Flow
+### 1. Per-Period Normalization & Cost Metrics
+For each validated period with elapsed days `d = end_date − start_date` (start-inclusive, end-exclusive), meter difference `U = end_reading_kwh − start_reading_kwh`, and rate `r` (`PHP/kWh`):
+
+| Metric | Formula |
+| :--- | :--- |
+| **Daily Usage (`kWh/day`)** | `q = U ÷ d` |
+| **30-Day Normalized Usage (`kWh`)** | `E = 30 × q` |
+| **Modeled Cycle Cost (`PHP`)** | `C_cycle = U × r` |
+| **Modeled 30-Day Cost (`PHP`)** | `C_30 = E × r` |
+| **Percentage Change** | `100 × (current − previous) ÷ previous` (returns `null` if previous is `0`) |
+
+### 2. Midpoint Cost Decomposition (Periods `0` → `1`)
+Using the symmetric **midpoint method** (splitting the interaction term equally between usage and rate changes) with identical rate basis and reference across both periods:
+
+| Cost Effect | Exact Formula (`PHP`) |
+| :--- | :--- |
+| **Daily Usage Effect (30-Day)** | `(E₁ − E₀) × (r₀ + r₁) ÷ 2` |
+| **Rate Effect (30-Day)** | `(r₁ − r₀) × (E₀ + E₁) ÷ 2` |
+| **Total 30-Day Cost Change** | `C_30,1 − C_30,0` *(equals usage effect + rate effect before rounding)* |
+| **Cycle-Length Adjustment** | `(d₁ − 30) × q₁ × r₁ − (d₀ − 30) × q₀ × r₀` |
+| **Total Cycle Cost Change** | `C_cycle,1 − C_cycle,0` *(equals 30-day change + cycle-length adjustment before rounding)* |
+
+### 3. Optional 30-Day Budget Target (AI Handoff)
+When a 30-day budget `B` (`budget_30d_php`) and positive latest rate `r₁` are supplied:
 
 ```text
-ISO Dates + kWh + Rate Inputs  (Fixed-Point Decimal Strings, <= 24 sig. digits)
-            │
-            ▼
-  Schema Validation & Exact ISO Day-Count Calculation  (src/models.py)
-            │
-            ├──► Single-Period Analysis (src/analytics.py)
-            │      • Daily average kWh, total estimated cost, 30-day projection & budget check
-            │
-            └──► Two-Period Decomposition (src/analytics.py)
-                   ├── Daily Consumption Effect   (Δ kWh/day)
-                   ├── Rate Change Effect         (Δ PHP/kWh)
-                   ├── Cycle Length Effect        (Δ Billing Days)
-                   └── 30-Day Standardized Delta  (Consumption + Rate Effects)
-            │
-            ▼
-  Deterministic Decimal-String JSON Response  (Python ↔ Dart Precision Safe)
+over_budget = (30 × q₁ × r₁) > B        # evaluated before rounding
+target_kwh_reduction_per_day = max(0, q₁ − B ÷ (30 × r₁))
 ```
 
-### Key Engineering & Analytical Choices
-- **Three-Way Cost Decomposition (`src/analytics.py`):** Partitions the total period-over-period cost difference ($\Delta C$) into mutually exclusive components ($\Delta C = \Delta C_{\text{consumption}} + \Delta C_{\text{rate}} + \Delta C_{\text{days}}$) alongside a 30-day standardized delta ($\Delta C_{\text{consumption}} + \Delta C_{\text{rate}}$).
-- **Cross-Platform Fixed-Point Precision (`src/models.py`, `src/analytics.py`):** All numeric inputs and outputs are validated and serialized as **plain, nonnegative fixed-point decimal strings** (up to **24 significant digits**) rather than binary floating-point numbers, preserving exact numerical parity between the **Python** analytics service and the **Dart** frontend in BILLANG.
-- **Comparable Rate Basis Enforcement:** For two-period comparisons, callers must provide the same stable rate basis and reference across both periods so cost drivers remain apples-to-apples.
+The reduction target is rounded **up** to 6 decimal places as a string so downstream optimization never understates a positive target.
+
+### 4. Exact Decimal Arithmetic
+All core calculations (`src/analytics.py`) use Python’s `Decimal` rather than binary IEEE-754 floating-point, rounding monetary outputs half-up to centavos at the API boundary and accepting/returning plain nonnegative decimal strings (up to **24 significant digits**) for exact **Python ↔ Dart** interoperability.
 
 ---
 
@@ -95,74 +130,71 @@ ISO Dates + kWh + Rate Inputs  (Fixed-Point Decimal Strings, <= 24 sig. digits)
 
 ```text
 billang-data-science/
-├── .gitignore                          # Git ignore rules (virtual environments, caches, generated outputs)
-├── README.md                           # Project documentation, methodology, API reference & worked results
+├── .gitignore                          # Git ignore rules (virtual environments, caches, generated artifacts)
+├── README.md                           # Project documentation, methodology, findings & API usage
 ├── requirements.txt                    # Pinned Python dependencies (tested with Python 3.12)
-├── billang_analysis.ipynb              # Jupyter notebook: tariff & consumption analysis + 4 PNG exports
+├── billang_analysis.ipynb              # Reproducible Jupyter notebook: tariff, grid & cost analysis + 4 PNGs
 ├── meralco_published_bills.csv         # Official Meralco non-lifeline bills across listed kWh tiers (Jan–Nov 2026)
 │
 ├── data/                               # Reference tariff data, provenance logs & deterministic fixtures
 │   ├── meralco_200kwh_2026.csv         # 11-month 200-kWh non-lifeline Meralco benchmark dataset (Jan–Nov 2026)
-│   ├── sources.md                      # Source PDF references, data provenance & synthetic input notes
+│   ├── sources.md                      # Source PDF URLs, retrieval provenance & synthetic input notes
 │   └── fixtures/
-│       ├── two_periods.json            # Reference two-period input payload
-│       └── two_periods_expected.json   # Expected deterministic API response (PHP 604.44 breakdown)
+│       ├── two_periods.json            # Reference two-period dorm payload (Sep/Oct 2026 benchmark rates)
+│       └── two_periods_expected.json   # Ground-truth API output validating the PHP 604.44 breakdown
 │
-├── src/                                # Production FastAPI service & decimal analytics engine
+├── src/                                # Production FastAPI service & Decimal analytics module
 │   ├── __init__.py                     # Package marker for `src`
-│   ├── main.py                         # FastAPI app (`src.main:app`) and HTTP route handlers
-│   ├── models.py                       # Request/response schemas and decimal/date validation rules
-│   ├── analytics.py                    # Electricity consumption calculations, decomposition & 30-day normalization
-│   └── rates.py                        # Loader for `data/meralco_200kwh_2026.csv` and snapshot metadata
+│   ├── main.py                         # FastAPI app (`src.main:app`) & HTTP endpoints
+│   ├── models.py                       # Pydantic schemas, ISO date checks & 24-digit decimal string validation
+│   ├── analytics.py                    # Normalization, midpoint decomposition, 320-grid & budget math
+│   └── rates.py                        # Loader for `data/meralco_200kwh_2026.csv` & snapshot metadata
 │
-├── tests/                              # Automated offline test suite (`pytest -q`)
-│   ├── test_analytics.py               # Unit tests covering electricity calculations and tariff data
-│   └── test_api.py                     # Integration tests verifying API responses and fixture parity
+├── tests/                              # Automated offline verification suite (`pytest -q`)
+│   ├── test_analytics.py               # Unit tests for identities, edge cases, scenario grid & tariff CSV
+│   └── test_api.py                     # Integration tests for HTTP 200/422 contracts & fixture parity
 │
-└── report_figures/                     # Generated at runtime by `billang_analysis.ipynb` (4 PNG figures)
+└── report_figures/                     # Generated at runtime by `billang_analysis.ipynb` (4 PNG charts)
 ```
 
 ### File-by-File Inventory
 
 | Path | Component | Responsibility |
 | :--- | :--- | :--- |
-| `src/main.py` | API Entrypoint | Defines the FastAPI application (`src.main:app`) and exposes `/api/v1/health`, `/api/v1/ds/rates`, and `/api/v1/ds/analyze-consumption`. |
-| `src/models.py` | Validation & Schemas | Enforces ISO-8601 dates, positive rates, and plain nonnegative decimal strings (up to 24 significant digits). |
-| `src/analytics.py` | Analytics Engine | Computes daily consumption metrics, three-way bill change decomposition, 30-day standardization, and budget comparisons. |
-| `src/rates.py` | Tariff Loader | Loads the 11 historical 200-kWh non-lifeline Meralco benchmark rates (`data/meralco_200kwh_2026.csv`) and snapshot metadata. |
-| `src/__init__.py` | Package Marker | Enables module imports via `src.*`. |
-| `tests/test_analytics.py` | Unit Tests | Verifies electricity calculation accuracy, edge cases, and tariff dataset integrity. |
-| `tests/test_api.py` | API Tests | Verifies endpoint status codes, schema validation, and deterministic parity with `data/fixtures/two_periods_expected.json`. |
-| `data/meralco_200kwh_2026.csv` | API Tariff Dataset | 200-kWh non-lifeline Meralco benchmark rates from January through November 2026. |
-| `meralco_published_bills.csv` | Notebook Dataset | Official Meralco non-lifeline published bills across all listed consumption levels (Jan–Nov 2026). |
-| `data/sources.md` | Provenance Log | Documents official Meralco source PDFs and synthetic dormitory input assumptions. |
-| `data/fixtures/two_periods.json` | Test Fixture (Input) | Sample two-period payload for offline API testing and demonstration. |
-| `data/fixtures/two_periods_expected.json` | Test Fixture (Expected) | Ground-truth output validating the `PHP 604.44` (`223.53 + 64.62 + 316.29`) decomposition. |
-| `billang_analysis.ipynb` | Research Notebook | Explores `meralco_published_bills.csv` across consumption tiers and generates 4 PNG visualizations. |
-| `report_figures/` | Generated Output | Stores the 4 PNG charts saved when running all cells of `billang_analysis.ipynb`. |
-| `requirements.txt` | Dependencies | Pinned Python package requirements (tested on Python 3.12). |
+| `src/main.py` | API Entrypoint | Exposes `/api/v1/health`, `/api/v1/ds/rates`, and `/api/v1/ds/analyze-consumption` (`src.main:app`). |
+| `src/models.py` | Validation & Schemas | Enforces ISO-8601 dates, continuous non-decreasing meter intervals, positive rates, and decimal-string precision. |
+| `src/analytics.py` | Analytics Engine | Implements exact `Decimal` period normalization, midpoint cost decomposition, cycle-length adjustment, and budget targets. |
+| `src/rates.py` | Tariff Loader | Loads the 11 historical 200-kWh non-lifeline Meralco rows (`data/meralco_200kwh_2026.csv`) and snapshot ID. |
+| `tests/test_analytics.py` | Unit Tests | Verifies unrounded cost identities, zero-consumption/missing-rate edge cases, and tariff data integrity. |
+| `tests/test_api.py` | API Tests | Verifies `/health`, `/ds/rates`, HTTP `422` validation errors, and deterministic parity with `two_periods_expected.json`. |
+| `data/meralco_200kwh_2026.csv` | API Tariff Dataset | 11 monthly Meralco 200-kWh non-lifeline benchmark rates (`2026-01` to `2026-11`). |
+| `meralco_published_bills.csv` | Notebook Dataset | Official Meralco non-lifeline published bills at every listed consumption level (`2026-01` to `2026-11`). |
+| `data/sources.md` | Provenance Log | Documents official Meralco source PDF URLs, extraction rules, and synthetic dorm assumptions. |
+| `data/fixtures/two_periods.json` | Fixture (Request) | Reproducible two-period input payload (`30` vs. `33` days, `PHP 2,500.00` budget). |
+| `data/fixtures/two_periods_expected.json` | Fixture (Expected) | Expected JSON response verifying `PHP 288.15` (30-day) and `PHP 604.44` (cycle) outputs. |
+| `billang_analysis.ipynb` | Research Notebook | Runs the full descriptive analysis across published Meralco tiers and saves 4 PNG charts to `report_figures/`. |
+| `report_figures/` | Generated Output | Stores the 4 PNG charts exported when running all cells of `billang_analysis.ipynb`. |
 
 ---
 
-## 🔌 API Implementation & Data Contract
+## 🔌 API Contract, Cross-Platform Precision & AI Handoff
 
-The service runs via **FastAPI / Uvicorn** with interactive OpenAPI/Swagger documentation available at `http://127.0.0.1:8000/docs` while running.
+Live OpenAPI/Swagger documentation is available at `http://127.0.0.1:8000/docs` while running.
 
 ### Endpoints
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Behavior |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Service readiness check and active dataset snapshot ID |
-| `GET` | `/api/v1/ds/rates` | Returns the 11 historical 200-kWh non-lifeline Meralco benchmark rates (Jan–Nov 2026) and source PDF references |
-| `POST` | `/api/v1/ds/analyze-consumption` | Analyzes one or two complete billing periods with an optional 30-day budget |
+| `GET` | `/api/v1/ds/rates` | Returns all 11 historical 200-kWh non-lifeline Meralco rows (Jan–Nov 2026) with source PDF links |
+| `POST` | `/api/v1/ds/analyze-consumption` | Analyzes 1 or 2 completed periods + optional `budget_30d_php`. Returns `HTTP 200` for valid payloads (including `comparison: null` for 1 period or `cost_comparison_status: missing_rate / incompatible_rate_basis`) and `HTTP 422` for invalid dates, decreasing readings, overlaps, or malformed decimals. |
 
-### Request Validation Rules
-- **Numeric Format:** Decimal inputs must be **plain, nonnegative decimal strings** with up to **24 significant digits** (no scientific notation).
-- **Rates:** Must be strictly positive (`> 0`).
-- **Cycle Lengths:** Billing period day counts are derived directly from **ISO-8601 dates**.
-- **Rate Consistency:** Use the same stable rate basis and reference across both periods in two-period comparisons.
+### Input & Provenance Rules
+- **Numeric Precision:** Decimal fields must be **plain, nonnegative decimal strings** (up to **24 significant digits**, no scientific notation). Rates must be strictly positive (`> 0`).
+- **Continuous Meter Intervals:** `end_date > start_date`, `end_reading_kwh ≥ start_reading_kwh`, no duplicate or overlapping periods, and adjacent shared boundary dates must have matching readings. Gaps are reported as `gap_days`.
+- **Rate Basis Compatibility:** Comparative cost effects require both periods to share the same `rate_basis` (`landlord_flat_rate`, `bill_stated_per_kwh_rate`, or `published_benchmark`) and `rate_reference`. Otherwise, daily usage comparison still runs while cost effects return `null` with `incompatible_rate_basis`.
 
-### Sample API Calls
+### Sample Requests
 
 **Unix / macOS (`bash` / `zsh`):**
 ```bash
@@ -173,8 +205,7 @@ curl -fsS -H 'Content-Type: application/json' \
   http://127.0.0.1:8000/api/v1/ds/analyze-consumption
 ```
 
-**Windows (PowerShell):**  
-Use `curl.exe` explicitly (rather than PowerShell's `curl` alias for `Invoke-WebRequest`):
+**Windows (PowerShell):**
 ```powershell
 curl.exe -fsS http://127.0.0.1:8000/api/v1/health
 curl.exe -fsS http://127.0.0.1:8000/api/v1/ds/rates
@@ -183,24 +214,22 @@ curl.exe -fsS -H "Content-Type: application/json" `
   http://127.0.0.1:8000/api/v1/ds/analyze-consumption
 ```
 
-Compare your response with [`data/fixtures/two_periods_expected.json`](data/fixtures/two_periods_expected.json).
+### Downstream Handoff to `billang-ai-search`
+When `budget` is non-null and `budget.over_budget` is `true`, the BILLANG client passes `budget.target_kwh_reduction_per_day` (`"1.467130"` in the fixture), `latest_period.rate_php_per_kwh`, `rate_basis`, `rate_reference`, and `data_origin` directly to `POST /api/v1/ai/plan-savings` in [`billang-ai-search`](https://github.com/joelaguzar/billang-ai-search).
 
 ---
 
-## 📈 Interactive Analysis & Visualizations
+## 📈 Interactive Notebook & Visualizations
 
-[`billang_analysis.ipynb`](billang_analysis.ipynb) complements the API’s 200-kWh benchmark by analyzing **published Meralco non-lifeline bills at every listed consumption level from January through November 2026** in [`meralco_published_bills.csv`](meralco_published_bills.csv).
+[`billang_analysis.ipynb`](billang_analysis.ipynb) extends the analysis beyond the API’s 200-kWh benchmark by examining **published Meralco non-lifeline bills at every listed consumption level from January through November 2026** in [`meralco_published_bills.csv`](meralco_published_bills.csv), alongside the 320-scenario distortion experiment and the worked dorm waterfall decomposition.
 
-Executing all cells in the notebook:
-1. Processes the full multi-tier tariff and bill dataset alongside synthetic dormitory consumption scenarios.
-2. Displays **four analytical figures** inline.
-3. Exports all **four PNG charts** into `report_figures/`.
+Running all cells displays **four analytical figures** inline and exports PNG files to `report_figures/`.
 
 ---
 
 ## 🚀 Quickstart: Reproducing Everything Locally
 
-Tested with **Python 3.12**. Once dependencies are installed, all tests, API calls, and notebook analyses run completely offline using local data files.
+Tested with **Python 3.12**. After installing dependencies, all tests, API calls, and notebook runs execute completely offline against local files.
 
 ### 1. Clone, Set Up Environment & Run Tests
 **Linux / macOS:**
@@ -222,31 +251,45 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python -m pytest -q
 ```
-*(Or invoke `.\.venv\Scripts\python.exe` directly for each command.)*
 
 ### 2. Start the Analytics API
 ```bash
 python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
 ```
-Open `http://127.0.0.1:8000/docs` in your browser to explore and test endpoints interactively.
+Open `http://127.0.0.1:8000/docs` in your browser to test endpoints interactively.
 
 ### 3. Run the Jupyter Notebook
 ```bash
 python -m pip install jupyterlab
 jupyter lab billang_analysis.ipynb
 ```
-In JupyterLab, choose **Run All Cells** to regenerate the 4 PNG charts in `report_figures/`.
+Inside JupyterLab, select **Run All Cells** to regenerate all 4 figures in `report_figures/`.
 
 ---
 
-## 📚 Data Provenance, References & Caveats
+## 📚 Data Provenance, Literature Context & Caveats
 
-- **Tariff Provenance:** Full source citations and official Meralco benchmark PDF links (January–November 2026) are documented in [`data/sources.md`](data/sources.md).
-- **API vs. Notebook Data Scope:**
-  - `data/meralco_200kwh_2026.csv` (served via `/api/v1/ds/rates`) tracks the **200-kWh non-lifeline Meralco benchmark** across 11 months (Jan–Nov 2026).
-  - `meralco_published_bills.csv` (explored in `billang_analysis.ipynb`) captures published non-lifeline bills across **every listed consumption tier** for the same 11-month period.
-- **Synthetic Dorm Inputs & Billing Caveat:** Dormitory consumption examples are synthetic for educational demonstration. Actual utility invoices can vary by billing terms, customer classifications, taxes, fixed charges, and subsidies. Actual dormitory bill splitting remains implemented in **BILLANG**.
-- **SDG Alignment:** Supports **UN Sustainable Development Goal Target 12.8** on public awareness and information for sustainable consumption and lifestyles.
+- **Tariff Data Provenance:** All 11 benchmark rates (`PHP 12.9508` to `15.5510/kWh`) were transcribed and cross-checked against Meralco’s official monthly *Residential Bills at Typical Consumption Levels* and *Summary of Schedule of Rates* PDFs (`2026-01` through `2026-11`). Full source URLs and extraction notes live in [`data/sources.md`](data/sources.md).
+- **National Household Literature Context:**
+  - **Philippine Statistics Authority (PSA, Nov 2026):** National headline CPI inflation stood at **7.8%** in October 2026, while *Housing, Water, Electricity, Gas, and Other Fuels* rose **9.3%** year-on-year (up from 8.4% in September 2026 and 2.7% in October 2025).
+  - **Philippines Department of Energy (DOE HECS, 2025):** Across roughly 45,000 surveyed household units, average monthly electricity consumption among distributor-supplied households rose from **108.17 kWh (2011)** to **266.88 kWh (2023)**, with **71.0%** citing high electricity costs in 2023.
+- **Scope & Billing Caveats:**
+  - Dormitory meter readings and budgets in fixtures are **synthetic**; no student identifiers, account numbers, or payment receipts are stored.
+  - Modeled costs assume a constant per-kWh rate per period. Real utility bills and landlord sub-metering arrangements may include fixed metering/customer charges, tiered rates, taxes, subsidies, and billing adjustments.
+  - Actual dorm bill splitting, payments, and user screens remain in **BILLANG**.
+
+---
+
+## 📖 References & Citations
+
+1. **Meralco.** *Rates Archive (January–November 2026 Residential Bills at Typical Consumption Levels & Summary of Schedule of Rates)*. [https://www.meralco.com.ph/governance/regulatory/rates-archive](https://www.meralco.com.ph/governance/regulatory/rates-archive) · [Website Terms of Use](https://www.meralco.com.ph/terms-conditions)
+2. **Philippine Statistics Authority (PSA).** *Summary Inflation Report Consumer Price Index (2018=100), October 2026* (5 Nov 2026). [October 2026 Release](https://psa.gov.ph/price-indices/cpi-ir/node/1684084413) · [October 2025 Release](https://psa.gov.ph/content/summary-inflation-report-consumer-price-index-2018100-october-2025) · [OpenSTAT Price Indices Metadata](https://openstat.psa.gov.ph/Metadata/Prices/Price-Indices)
+3. **Vivar, D. V. (Philippines Department of Energy).** *Survey Implementation of the 2023 Household Energy Consumption Survey (HECS)*. IEA Workshop Presentation (11 June 2025). [PDF](https://iea.blob.core.windows.net/assets/f0dca78d-a348-49e2-af4a-8213a41eef13/20250610_Philippines_IEAPresentationHECS_IEAWorkshop_final.pdf)
+4. **United Nations.** *Sustainable Development Goal 12, Target 12.8*. [https://sdgs.un.org/goals/goal12](https://sdgs.un.org/goals/goal12)
+5. **FastAPI Documentation.** *Request Body*, *Handling Errors*, and *Testing*. [Request Body](https://fastapi.tiangolo.com/tutorial/body/) · [Handling Errors](https://fastapi.tiangolo.com/tutorial/handling-errors/) · [Testing](https://fastapi.tiangolo.com/tutorial/testing/)
+6. **ASEAN Foundation & SAP.** *ASEAN Data Science Explorers — Storyboard Methodology*. [Competition Overview](https://aseandse.org/thecompetition/) · [Storyboard Requirement](https://aseandse.org/data-analytics-storyboard-requirement/)
+7. **Meralco.** *Manage Your Monthly Consumption (Appliance Calculator Guide)*. [https://www.meralco.com.ph/residential/bright-ideas/manage-your-monthly-consumption](https://www.meralco.com.ph/residential/bright-ideas/manage-your-monthly-consumption)
+8. **BILLANG Tipid-Kuryente AI Search.** Downstream classical AI optimization module: [joelaguzar/billang-ai-search](https://github.com/joelaguzar/billang-ai-search).
 
 ---
 
@@ -259,4 +302,4 @@ In JupyterLab, choose **Run All Cells** to regenerate the 4 PNG charts in `repor
 - **Saludo, Noel Zyrence**
 
 ### AI Assistance Disclosure
-ChatGPT assisted with the API, fixture tests, and documentation.
+ChatGPT assisted with the notebook, analytics, API, fixture tests, and documentation. Each student should record and verify their own contribution before submission.
