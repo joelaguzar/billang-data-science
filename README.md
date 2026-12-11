@@ -259,4 +259,4 @@ In JupyterLab, choose **Run All Cells** to regenerate the 4 PNG charts in `repor
 - **Saludo, Noel Zyrence**
 
 ### AI Assistance Disclosure
-ChatGPT assisted with the notebook, analytics, API, fixture tests, and documentation.
+ChatGPT assisted with the API, fixture tests, and documentation.
